@@ -254,6 +254,15 @@ def _evaluasi_sinyal(cid, outcome, info, pendukung, performa):
                           keterangan=f"harga {harga} < minprice {CopyTrade.MIN_ENTRY_PRICE} (longshot)")
             print(f"  ⏭️  SKIP(harga) {info['market'][:42]} — ${harga} < {CopyTrade.MIN_ENTRY_PRICE} (longshot lotre)")
             return False
+        # Zona yang diblok PERMANEN (putusan 4 Des 2026, lihat config BLOK_ZONA).
+        # Kalau mode eksperimen nyala, zona dicek belakangan (setelah sizing) dan
+        # dicatat "bayangan" -- lihat bawah.
+        if not CopyTrade.BAYANGAN_AKTIF and di_zona_blok(harga):
+            tracker.catat("copytrade", "skip_harga", market=info["market"][:60], condition_id=cid,
+                          outcome=outcome, harga=harga, end_date=info.get("end_date", ""),
+                          keterangan=f"harga {harga} di zona blok {CopyTrade.BLOK_ZONA}")
+            print(f"  ⏭️  SKIP(harga) {info['market'][:42]} — ${harga} di zona blok {CopyTrade.BLOK_ZONA}")
+            return False
 
     agresif = _agresif()
 
@@ -308,7 +317,7 @@ def _evaluasi_sinyal(cid, outcome, info, pendukung, performa):
     # skor/Kelly ikut kecatat dan ngotorin sampelnya.
     # Dicek SEBELUM rem eksposur: bayangan gak makan plafon, dan pengukurannya
     # gak boleh bolong cuma gara-gara plafon lagi penuh.
-    if di_zona_blok(harga):
+    if CopyTrade.BAYANGAN_AKTIF and di_zona_blok(harga):
         tracker.catat("copytrade", "bayangan", market=info["market"][:60], condition_id=cid,
                       outcome=outcome, harga=harga, size_usd=size, skor=skor,
                       end_date=info.get("end_date", ""),

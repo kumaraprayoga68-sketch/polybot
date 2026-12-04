@@ -136,8 +136,25 @@ class CopyTrade:
     #   yakin dari aslinya. 2 minggu = banyak hari pertandingan yang beda.
     #     z <= -1.0  -> blokir permanen (zona ini emang bocor).
     #     z >  -1.0  -> buka lagi (BLOK_ZONA="" ), kemarin cuma apes.
-    # Format "0.30-0.50". String kosong = eksperimen mati, semua zona di-bet.
+    #
+    # PUTUSAN (4 Des 2026): BLOKIR PERMANEN. Dicatat jujur, termasuk cacatnya:
+    #   aturan di atas gak nyebut KAPAN z dihitung, dan gak ada yang ngecek pas
+    #   syaratnya pertama kepenuhi.
+    #     25 Nov (hari ke-14) : n=12.827  z=-0.77 -> kalau dipake = BUKA LAGI
+    #     4 Des  (hari ke-23) : n=21.331  z=-2.09 -> BLOKIR PERMANEN
+    #   z per minggu: -1.18 / -0.13 / -1.62 / -1.60 (4 dari 4 minus), ROI
+    #   bayangan -1.69% dari modal-seandainya $44.584. User milih pakai semua
+    #   data sampai 4 Des (hari itu dipilih karena user minta cek, bukan karena
+    #   angkanya). Bacaan ketat (25 Nov) bakal bilang sebaliknya -- jadi kalau
+    #   nanti mau ditinjau ulang, itu alasan yang sah.
+    #   Pelajaran buat eksperimen berikutnya: tulis TANGGAL putusan pasti.
+    #
+    # Format "0.30-0.50". String kosong = gak ada zona yang diblok.
     BLOK_ZONA           = os.getenv("BLOK_ZONA", "0.30-0.50")
+    # True = mode EKSPERIMEN (sinyal zona dicatat "bayangan" + dievaluasi).
+    # False = blokir BIASA kayak filter harga lain (dicatat skip_harga). Sejak
+    # putusan 4 Des: False.
+    BAYANGAN_AKTIF      = _env_bool("BAYANGAN_AKTIF", False)
     # --- UKURAN BET: berbasis SHARE, bukan dolar ---
     # Polymarket minimum 5 SHARE per order (bukan 5 dolar), jadi biaya minimum =
     # 5 x harga: $0.75 di harga $0.15, tapi $4.25 di harga $0.85. Bet flat $2.50
