@@ -90,12 +90,16 @@ def catat_baru(posisi_baru):
         return 0
     rows = _baca()
     sudah = {(r["wallet"], r["condition_id"], r["outcome"]) for r in rows}
+    # baris > 3 hari dipindah ke data/arsip/ (core/arsip.py); kuncinya di-hash
+    from . import arsip
+    sudah_arsip = arsip.kunci_dampak()
     ts = _sekarang().isoformat(timespec="seconds")
     n = 0
     baru = []
     for p in posisi_baru:
         kunci = (p["wallet"], p["condition_id"], p["outcome"])
-        if kunci in sudah or not p.get("token_id") or not p.get("harga"):
+        if kunci in sudah or hash(kunci) in sudah_arsip \
+                or not p.get("token_id") or not p.get("harga"):
             continue
         sudah.add(kunci)
         rows.append({"ts0": ts, "wallet": p["wallet"],

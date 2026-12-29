@@ -20,6 +20,7 @@ KEAMANAN: cuma merespons pesan dari TELEGRAM_CHAT_ID yang dikonfigurasi. Chat la
 diabaikan total. Live trading tetap TIDAK bisa dari sini (butuh gate lokal + wallet).
 """
 import io
+import glob
 import os
 import html
 import time
@@ -67,6 +68,9 @@ def _pre(s):
     return "<pre>" + html.escape(s) + "</pre>"
 
 
+_alert_gede = False
+
+
 def _persist_riwayat():
     """Commit riwayat.csv balik ke repo.
 
@@ -91,16 +95,33 @@ def _persist_riwayat():
     def git(*args, t=120):
         return subprocess.run(("git",) + args, capture_output=True, text=True, timeout=t)
 
+    from . import arsip
     try:
+        # Jaga file di bawah batas GitHub 100 MiB (lihat core/arsip.py).
+        try:
+            n = arsip.putar()
+            if n["riwayat"] or n["dampak"]:
+                print(f"  \U0001f5c4\ufe0f arsip: riwayat -{n['riwayat']}, dampak -{n['dampak']} baris")
+        except Exception as e:
+            print(f"  \u26a0\ufe0f arsip gagal: {e}")
         git("config", "user.name", "polybot-listener")
         git("config", "user.email", "polybot-listener@users.noreply.github.com")
         # riwayat + prefs trader (/trader). Prefs WAJIB ikut ke-commit, kalau engga
         # pilihan/blokir trader ilang tiap listener restart (~5j40m).
-        git("add", "-f", "data/riwayat.csv")
-        if os.path.exists("data/trader_prefs.json"):
-            git("add", "-f", "data/trader_prefs.json")
-        if os.path.exists("data/dampak_harga.csv"):
-            git("add", "-f", "data/dampak_harga.csv")
+        calon = ["data/riwayat.csv", "data/trader_prefs.json", "data/dampak_harga.csv"]
+        calon += sorted(glob.glob("data/arsip/*.csv.gz"))
+        gede = dict(arsip.file_kegedean(calon))
+        for p in calon:
+            if os.path.exists(p) and p not in gede:
+                git("add", "-f", p)
+        if gede:
+            # Satu file > 100 MiB bikin SELURUH push ditolak GitHub -> mending
+            # file itu ketinggalan daripada semuanya basi. Kabarin sekali aja.
+            global _alert_gede
+            if not _alert_gede:
+                _alert_gede = True
+                db._kabari("\u26a0\ufe0f <b>Snapshot git</b>: file kegedean, gak di-push:\n"
+                           + "\n".join(f"{p} = {n / 1048576:.1f} MiB" for p, n in gede.items()))
         if git("diff", "--cached", "--quiet").returncode == 0:
             return                  # gak ada perubahan, gak perlu commit
         git("commit", "-m", "chore: update riwayat (listener) [skip ci]")
@@ -111,6 +132,11 @@ def _persist_riwayat():
             return
         if git("push", "origin", "HEAD:main").returncode == 0:
             db.tandai_snapshot()
+        else:
+            # Push ditolak -> jangan numpuk commit lokal (yang bisa bawa blob
+            # kegedean dan bikin push berikutnya ikut ditolak). Working tree
+            # tetap; data aman di DB; siklus berikutnya bikin commit baru.
+            git("reset", "--soft", "origin/main")
     except Exception:
         pass                        # apa pun yang salah, loop harus tetap jalan
 

@@ -144,4 +144,9 @@ def sudah_dievaluasi(condition_id, outcome):
     Sengaja ngecek SEMUA aksi (ikut, skip_harga, hasil, dll), sama kaya versi
     lama yang nyisir tiap baris — bukan cuma baris 'ikut'.
     """
-    return (condition_id, outcome) in _muat_kunci(_path())
+    if (condition_id, outcome) in _muat_kunci(_path()):
+        return True
+    # Baris skip/discovery lama dipindah ke data/arsip/ (core/arsip.py) biar
+    # riwayat.csv di bawah batas GitHub 100 MiB -> kuncinya tetap dihitung.
+    from . import arsip
+    return arsip.ada_riwayat(condition_id, outcome)
